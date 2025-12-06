@@ -4,6 +4,20 @@ inputs:
   image-name:
     description: 'Name of the Docker image, src-folder and tag'
     required: true
+  version:
+    description: 'Version tag for the Docker image (default: latest)'
+    required: false
+    default: 'latest'
+  suffix:
+    description: 'Optional suffix to add to the image name'
+    required: false
+    default: ''
+  build-args:
+    description: "List of build-time variables"
+    required: false
+  secrets:
+    description: "List of build-time secrets"
+    required: false
 
 branding:
   icon: 'package'
@@ -15,19 +29,31 @@ runs:
     - name: Checkout code
       uses: actions/checkout@v2
 
-    - name: Build Docker image
-      run: docker build -t ${{ inputs.image-name }} -f ${{ inputs.image-name }}/Dockerfile ./${{ inputs.image-name }}
+    - name: Set image tag
+      id: set-tag
+      run: |
+        IMAGE_TAG="${{ inputs.image-name }}"
+        if [ -n "${{ inputs.suffix }}" ]; then
+          IMAGE_TAG="${IMAGE_TAG}-${{ inputs.suffix }}"
+        fi
+        echo "image-tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
       shell: bash
-
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
     - name: Log in to Docker registry
-      uses: docker/login-action@v1
+      uses: docker/login-action@v3
       with:
         registry: ${{ env.DOCKER_REGISTRY }}
         username: ${{ env.DOCKER_REGISTRY_USERNAME }}
         password: ${{ env.DOCKER_REGISTRY_PASSWORD }}
 
-    - name: Push Docker image to registry
-      run: |
-        docker tag ${{ inputs.image-name }}:latest ${{ env.DOCKER_REGISTRY }}/${{ inputs.image-name }}:latest
-        docker push ${{ env.DOCKER_REGISTRY }}/${{ inputs.image-name }}:latest
-      shell: bash
+    - name: Build and push
+      uses: docker/build-push-action@v6
+      with:
+        context: ./${{ inputs.image-name }}
+        push: true
+        tags: ${{ env.DOCKER_REGISTRY }}/${{ steps.set-tag.outputs.image-tag }}:${{ inputs.version }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        secrets: ${{ inputs.secrets }}
+        build-args: ${{ inputs.build-args }}
