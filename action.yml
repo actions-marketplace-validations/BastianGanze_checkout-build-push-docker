@@ -26,9 +26,6 @@ branding:
 runs:
   using: 'composite'
   steps:
-    - name: Checkout code
-      uses: actions/checkout@v2
-
     - name: Set image tag
       id: set-tag
       run: |
