@@ -50,7 +50,7 @@ runs:
         context: ./${{ inputs.image-name }}
         push: true
         tags: ${{ env.DOCKER_REGISTRY }}/${{ steps.set-tag.outputs.image-tag }}:${{ inputs.version }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+        cache-from: type=gha,scope=${{ steps.set-tag.outputs.image-tag }}
+        cache-to: type=gha,mode=max,scope=${{ steps.set-tag.outputs.image-tag }}
         secrets: ${{ inputs.secrets }}
         build-args: ${{ inputs.build-args }}
